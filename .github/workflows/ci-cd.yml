@@ -55,6 +55,16 @@ jobs:
         if: steps.check.outputs.build == 'true'
         uses: docker/setup-buildx-action@v3
 
+
+      - name: Normalize image name
+        id: image
+        shell: bash
+        run: |
+          OWNER="${{ github.repository_owner }}"
+          REPO="${{ github.event.repository.name }}"
+          REPO=$(echo "$REPO" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g')
+          echo "name=${OWNER,,}/$REPO-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+
       - name: Build & push ${{ matrix.service }}
         if: steps.check.outputs.build == 'true'
         uses: docker/build-push-action@v5
@@ -62,10 +72,11 @@ jobs:
           context: ./${{ matrix.service }}
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ github.event.repository.name }}-${{ matrix.service }}:latest
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ github.event.repository.name }}-${{ matrix.service }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}:latest
+            ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}:${{ github.sha }}
           provenance: false
           sbom: false
+
 
   update-gitops:
     name: Update GitOps manifests
